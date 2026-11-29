@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   APPLY_CHECK_KEY,
-  APPLY_CHECK_MAX_AGE_MS,
   clearPendingCheck,
+  FORGET_AFTER_MS,
   readPendingCheck,
   rememberOpenedJob,
+  SNOOZE_MS,
+  snoozeCheck,
 } from "./apply-check";
 
 function memoryStorage() {
@@ -19,25 +21,34 @@ function memoryStorage() {
 }
 
 const job = { id: "job-1", title: "SWE", company: "Acme", platform: "linkedin" as const };
+const MINUTE = 60_000;
 
 describe("apply check", () => {
   it("asks about a job opened a little while ago", () => {
     const storage = memoryStorage();
-    rememberOpenedJob(storage, job, 1_000);
-    expect(readPendingCheck(storage, 1_000 + 60_000)).toMatchObject({ id: "job-1", title: "SWE" });
+    rememberOpenedJob(storage, job, 0);
+    expect(readPendingCheck(storage, MINUTE)).toMatchObject({ id: "job-1", title: "SWE" });
   });
 
-  it("doesn't ask when you come straight back (a mis-tap)", () => {
-    const storage = memoryStorage();
-    rememberOpenedJob(storage, job, 1_000);
-    expect(readPendingCheck(storage, 2_000)).toBeNull();
-    expect(storage.data.has(APPLY_CHECK_KEY)).toBe(true); // still asks later
-  });
-
-  it("forgets postings opened too long ago", () => {
+  it("doesn't ask when you come straight back (a mis-tap), but still asks later", () => {
     const storage = memoryStorage();
     rememberOpenedJob(storage, job, 0);
-    expect(readPendingCheck(storage, APPLY_CHECK_MAX_AGE_MS + 1)).toBeNull();
+    expect(readPendingCheck(storage, 1_000)).toBeNull();
+    expect(readPendingCheck(storage, MINUTE)).not.toBeNull();
+  });
+
+  it("'Remind me later' waits an hour, then asks again", () => {
+    const storage = memoryStorage();
+    rememberOpenedJob(storage, job, 0);
+    snoozeCheck(storage, job, MINUTE);
+    expect(readPendingCheck(storage, MINUTE + SNOOZE_MS - 1)).toBeNull();
+    expect(readPendingCheck(storage, MINUTE + SNOOZE_MS)).toMatchObject({ id: "job-1" });
+  });
+
+  it("forgets a question that has been due for over a day", () => {
+    const storage = memoryStorage();
+    rememberOpenedJob(storage, job, 0);
+    expect(readPendingCheck(storage, FORGET_AFTER_MS + MINUTE)).toBeNull();
     expect(storage.data.has(APPLY_CHECK_KEY)).toBe(false);
   });
 
@@ -45,7 +56,14 @@ describe("apply check", () => {
     const storage = memoryStorage();
     rememberOpenedJob(storage, job, 0);
     clearPendingCheck(storage);
-    expect(readPendingCheck(storage, 60_000)).toBeNull();
+    expect(readPendingCheck(storage, MINUTE)).toBeNull();
+  });
+
+  it("ignores data from an older version of the app", () => {
+    const storage = memoryStorage();
+    storage.data.set(APPLY_CHECK_KEY, JSON.stringify({ ...job, openedAt: 0 }));
+    expect(readPendingCheck(storage, MINUTE)).toBeNull();
+    expect(storage.data.has(APPLY_CHECK_KEY)).toBe(false);
   });
 
   it("survives corrupt or blocked storage", () => {
@@ -53,18 +71,12 @@ describe("apply check", () => {
     corrupt.data.set(APPLY_CHECK_KEY, "{not json");
     expect(readPendingCheck(corrupt, 0)).toBeNull();
 
-    const blocked = {
-      getItem: () => {
-        throw new Error("blocked");
-      },
-      setItem: () => {
-        throw new Error("blocked");
-      },
-      removeItem: () => {
-        throw new Error("blocked");
-      },
+    const fail = () => {
+      throw new Error("blocked");
     };
+    const blocked = { getItem: fail, setItem: fail, removeItem: fail };
     expect(() => rememberOpenedJob(blocked, job, 0)).not.toThrow();
-    expect(readPendingCheck(blocked, 60_000)).toBeNull();
+    expect(() => snoozeCheck(blocked, job, 0)).not.toThrow();
+    expect(readPendingCheck(blocked, MINUTE)).toBeNull();
   });
 });

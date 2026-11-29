@@ -2,29 +2,28 @@
 
 import { ExternalLink } from "lucide-react";
 
-import type { JobPlatform } from "@/domain/jobs";
+import { Button } from "@/components/ui/button";
 
+import type { JobToCheck } from "../apply-check";
 import { rememberOpenedJob } from "../apply-check";
 
-type OpenJobLinkProps = {
-  url: string;
-  label: string;
-  job: { id: string; title: string | null; company: string | null; platform: JobPlatform };
-};
+type ApplyLinkProps = { url: string; label: string; job: JobToCheck };
 
-/** Opens the posting and remembers it, so the app can ask "Did you apply?" on return. */
-export function OpenJobLink({ url, label, job }: OpenJobLinkProps) {
+/** Opens the posting to apply there, and remembers it so the app asks "Have you applied?" on return. */
+export function ApplyLink({ url, label, job }: ApplyLinkProps) {
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={() => rememberOpenedJob(safeStorage(), job, Date.now())}
-      className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
-      aria-label={`Open ${label}`}
-    >
-      <ExternalLink className="size-4" aria-hidden />
-    </a>
+    <Button asChild size="sm">
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={() => rememberOpenedJob(safeStorage(), job, Date.now())}
+        aria-label={`Apply to ${label} (opens the job posting)`}
+      >
+        Apply
+        <ExternalLink aria-hidden />
+      </a>
+    </Button>
   );
 }
 
