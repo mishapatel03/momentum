@@ -143,3 +143,23 @@ export async function getJob(jobId: string): Promise<JobDetails | null> {
     })),
   };
 }
+
+export type JobCounts = { inbox: number; applied: number };
+
+/** How many jobs are waiting in the inbox vs. really applied to (the pipeline). */
+export async function getJobCounts(): Promise<JobCounts> {
+  const user = await requireUser();
+  const supabase = await createClient();
+  const count = (inbox: boolean) => {
+    const query = supabase
+      .from("jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id);
+    return inbox ? query.eq("status", "inbox") : query.neq("status", "inbox");
+  };
+
+  const [inbox, applied] = await Promise.all([count(true), count(false)]);
+  if (inbox.error) throw inbox.error;
+  if (applied.error) throw applied.error;
+  return { inbox: inbox.count ?? 0, applied: applied.count ?? 0 };
+}
