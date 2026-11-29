@@ -92,6 +92,33 @@ export type Database = {
         };
         Relationships: [];
       };
+      email_imports: {
+        Row: {
+          id: string;
+          imported_at: string;
+          jobs_added: number;
+          jobs_found: number;
+          message_id: string;
+          user_id: string;
+        };
+        Insert: {
+          id?: string;
+          imported_at?: string;
+          jobs_added?: number;
+          jobs_found?: number;
+          message_id: string;
+          user_id: string;
+        };
+        Update: {
+          id?: string;
+          imported_at?: string;
+          jobs_added?: number;
+          jobs_found?: number;
+          message_id?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       job_events: {
         Row: {
           from_status: Database["public"]["Enums"]["job_status"] | null;

@@ -30,3 +30,24 @@ export function getPublicEnv(): PublicEnv {
   cached = result.data;
   return cached;
 }
+
+const ingestEnvSchema = z.object({
+  /** Server-only Supabase secret key (bypasses RLS). Used only by the Gmail ingest endpoint. */
+  SUPABASE_SECRET_KEY: z.string().min(20),
+  /** Shared secret the Gmail Apps Script sends as a Bearer token. */
+  INGEST_SECRET: z.string().min(32, "INGEST_SECRET must be at least 32 characters"),
+  /** The single user whose inbox receives imported jobs. */
+  OWNER_USER_ID: z.uuid(),
+});
+
+export type IngestEnv = z.infer<typeof ingestEnvSchema>;
+
+/** Server-only env for the Gmail ingest endpoint, or null when it isn't configured. */
+export function getIngestEnv(): IngestEnv | null {
+  const result = ingestEnvSchema.safeParse({
+    SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+    INGEST_SECRET: process.env.INGEST_SECRET,
+    OWNER_USER_ID: process.env.OWNER_USER_ID,
+  });
+  return result.success ? result.data : null;
+}

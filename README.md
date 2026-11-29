@@ -59,6 +59,20 @@ npm run db:types       # commit the regenerated types
 Security: `next.config.ts` sets clickjacking, MIME-sniffing, referrer and permissions
 headers, plus `noindex` (with `robots.txt`): it's a personal app.
 
+## Gmail job alerts
+
+Job-alert emails (LinkedIn, Indeed, Naukri, Wellfound) become inbox jobs automatically:
+
+```
+Gmail ──(Apps Script in your Google account, hourly)──▶ POST /api/ingest/email ──▶ jobs inbox
+```
+
+- The endpoint is authenticated with a Bearer secret (`INGEST_SECRET`, compared in constant time)
+  and writes with the server-only `SUPABASE_SECRET_KEY`, scoped to `OWNER_USER_ID`.
+- Each email is imported once (`email_imports`); links already saved are never added twice.
+- Setup steps are at the top of [`scripts/gmail-job-alerts.gs`](scripts/gmail-job-alerts.gs).
+  Settings → Integrations shows the last import.
+
 ## Project structure
 
 ```
