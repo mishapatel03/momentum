@@ -33,6 +33,8 @@ type InboxJobDetails = {
   title: string | null;
   company: string | null;
   platform: JobPlatform;
+  /** Set when a job with the same title was already applied to, e.g. "Nov 28". */
+  similarAppliedOn?: string | null;
 };
 
 type AppliedJobDialogProps = {
@@ -43,6 +45,8 @@ type AppliedJobDialogProps = {
   /** Controlled mode, e.g. opened by the "Did you apply?" prompt. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Called once the job was saved as applied (e.g. to hide its inbox row right away). */
+  onApplied?: (jobId: string) => void;
 };
 
 const initialState: AppliedFormState = { status: "idle" };
@@ -52,6 +56,7 @@ export function AppliedJobDialog({
   job,
   open: controlledOpen,
   onOpenChange,
+  onApplied,
 }: AppliedJobDialogProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
@@ -74,13 +79,30 @@ export function AppliedJobDialog({
           </DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so each opening starts with a fresh form state. */}
-        {open && <AppliedJobForm job={job} onDone={close} />}
+        {job?.similarAppliedOn && (
+          <p
+            role="note"
+            className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300"
+          >
+            You already applied to a job titled <strong>{job.title}</strong> on{" "}
+            {job.similarAppliedOn}. Make sure this is a different posting before saving it again.
+          </p>
+        )}
+        {open && <AppliedJobForm job={job} onDone={close} onApplied={onApplied} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function AppliedJobForm({ job, onDone }: { job?: InboxJobDetails; onDone: () => void }) {
+function AppliedJobForm({
+  job,
+  onDone,
+  onApplied,
+}: {
+  job?: InboxJobDetails;
+  onDone: () => void;
+  onApplied?: (jobId: string) => void;
+}) {
   const jobId = job?.id;
   const action = useMemo(() => (jobId ? markApplied.bind(null, jobId) : addAppliedJob), [jobId]);
   const [state, formAction, isPending] = useActionState(action, initialState);
@@ -89,6 +111,7 @@ function AppliedJobForm({ job, onDone }: { job?: InboxJobDetails; onDone: () => 
 
   useEffect(() => {
     if (state.status === "success") {
+      if (job) onApplied?.(job.id);
       toast.success(state.message, {
         action: { label: "View", onClick: () => router.push("/jobs?view=applied") },
       });
@@ -96,7 +119,7 @@ function AppliedJobForm({ job, onDone }: { job?: InboxJobDetails; onDone: () => 
       onDone();
     }
     if (state.status === "error" && state.message) toast.error(state.message);
-  }, [state, onDone, router]);
+  }, [state, onDone, onApplied, router, job]);
 
   const errors = state.fieldErrors;
   const values = state.values;

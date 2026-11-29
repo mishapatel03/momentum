@@ -1,5 +1,8 @@
-import { Inbox, Send } from "lucide-react";
+"use client";
+
+import { CopyCheck, Inbox, Send } from "lucide-react";
 import Link from "next/link";
+import { useCallback, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +15,16 @@ import { DeleteJobButton } from "./delete-job-button";
 import { ApplyLink } from "./open-job-link";
 
 export function InboxList({ jobs }: { jobs: InboxJob[] }) {
-  if (jobs.length === 0) {
+  // Jobs just applied to or deleted disappear at once, before the refreshed list arrives,
+  // so the next row never slides into the same spot looking like the same job.
+  const [resolved, setResolved] = useState<ReadonlySet<string>>(new Set());
+  const resolve = useCallback(
+    (jobId: string) => setResolved((current) => new Set(current).add(jobId)),
+    [],
+  );
+  const visible = jobs.filter((job) => !resolved.has(job.id));
+
+  if (visible.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
         <Inbox className="size-6" aria-hidden />
@@ -23,9 +35,9 @@ export function InboxList({ jobs }: { jobs: InboxJob[] }) {
 
   return (
     <>
-      <ApplyCheckPrompt inboxIds={jobs.map((job) => job.id)} />
+      <ApplyCheckPrompt inboxJobs={visible} onResolved={resolve} />
       <ul className="divide-y rounded-xl border">
-        {jobs.map((job) => {
+        {visible.map((job) => {
           const label = displayName(job);
           return (
             <li key={job.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center">
@@ -36,21 +48,28 @@ export function InboxList({ jobs }: { jobs: InboxJob[] }) {
                 >
                   {label}
                 </Link>
-                <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <Badge variant="secondary">{PLATFORM_LABELS[job.platform]}</Badge>
                   {job.company && job.title && <span className="truncate">{job.company}</span>}
+                  {job.similarAppliedOn && (
+                    <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+                      <CopyCheck className="size-3.5" aria-hidden />
+                      Same title as a job you applied to on {job.similarAppliedOn}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex items-center justify-end gap-1">
                 {job.url && <ApplyLink url={job.url} label={label} job={job} />}
                 <AppliedJobDialog
                   job={job}
+                  onApplied={resolve}
                   trigger={
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      aria-label={`Mark ${label} as applied`}
+                      aria-label={`Mark ${label} as applied without opening it`}
                     >
                       <Send aria-hidden />
                       Mark applied

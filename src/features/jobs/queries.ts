@@ -4,6 +4,7 @@ import type { JobStatus } from "@/domain/jobs";
 import type { PipelineStatus } from "@/domain/pipeline";
 import { isPipelineStatus } from "@/domain/pipeline";
 import type { JobEvent, TimelineEntry } from "@/domain/timeline";
+import { findSimilarApplied } from "@/domain/similar-jobs";
 import { buildTimeline } from "@/domain/timeline";
 import { requireUser } from "@/features/auth/session";
 import { getUserTimezone } from "@/features/settings/queries";
@@ -11,21 +12,49 @@ import { createClient } from "@/lib/supabase/server";
 
 import type { JobRow } from "./db-types";
 
-export type InboxJob = Pick<JobRow, "id" | "title" | "company" | "url" | "platform" | "created_at">;
+export type InboxJob = Pick<
+  JobRow,
+  "id" | "title" | "company" | "url" | "platform" | "created_at"
+> & {
+  /** A job already applied to with the same title (see findSimilarApplied), e.g. "Nov 28". */
+  similarAppliedOn: string | null;
+};
 
 export async function getInboxJobs(): Promise<InboxJob[]> {
   const user = await requireUser();
   const supabase = await createClient();
 
-  const { data, error } = await supabase
-    .from("jobs")
-    .select("id, title, company, url, platform, created_at")
-    .eq("user_id", user.id)
-    .eq("status", "inbox")
-    .order("created_at", { ascending: false });
+  const [inbox, applied, timeZone] = await Promise.all([
+    supabase
+      .from("jobs")
+      .select("id, title, company, url, platform, created_at")
+      .eq("user_id", user.id)
+      .eq("status", "inbox")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("jobs")
+      .select("title, company, applied_at")
+      .eq("user_id", user.id)
+      .neq("status", "inbox"),
+    getUserTimezone(),
+  ]);
+  if (inbox.error) throw inbox.error;
+  if (applied.error) throw applied.error;
 
-  if (error) throw error;
-  return data;
+  const appliedRefs = applied.data.flatMap((job) =>
+    job.title && job.applied_at
+      ? [{ title: job.title, company: job.company, appliedAt: job.applied_at }]
+      : [],
+  );
+  const formatDay = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" });
+
+  return inbox.data.map((job) => {
+    const similar = findSimilarApplied(job, appliedRefs);
+    return {
+      ...job,
+      similarAppliedOn: similar ? formatDay.format(new Date(similar.appliedAt)) : null,
+    };
+  });
 }
 
 export type PipelineJob = {
