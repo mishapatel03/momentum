@@ -39,7 +39,8 @@ function importJobAlerts() {
   }
 
   let added = 0;
-  for (let i = 0; i < messages.length; i += BATCH_SIZE) {
+  // Always send at least one (possibly empty) batch, so the app knows the script is alive.
+  for (let i = 0; i === 0 || i < messages.length; i += BATCH_SIZE) {
     const response = UrlFetchApp.fetch(baseUrl.replace(/\/$/, "") + "/api/ingest/email", {
       method: "post",
       contentType: "application/json",

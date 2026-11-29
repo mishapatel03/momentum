@@ -230,6 +230,7 @@ export type Database = {
         Row: {
           challenge_start_date: string;
           created_at: string;
+          gmail_checked_at: string | null;
           timezone: string;
           updated_at: string;
           user_id: string;
@@ -237,6 +238,7 @@ export type Database = {
         Insert: {
           challenge_start_date: string;
           created_at?: string;
+          gmail_checked_at?: string | null;
           timezone: string;
           updated_at?: string;
           user_id?: string;
@@ -244,6 +246,7 @@ export type Database = {
         Update: {
           challenge_start_date?: string;
           created_at?: string;
+          gmail_checked_at?: string | null;
           timezone?: string;
           updated_at?: string;
           user_id?: string;
