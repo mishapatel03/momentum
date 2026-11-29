@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useActionState, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -35,20 +36,34 @@ type InboxJobDetails = {
 };
 
 type AppliedJobDialogProps = {
-  trigger: ReactNode;
+  /** The button that opens it. Leave out when opening it from code (with `open`). */
+  trigger?: ReactNode;
   /** An inbox job to mark as applied. Without it, the dialog adds a new applied job. */
   job?: InboxJobDetails;
+  /** Controlled mode, e.g. opened by the "Did you apply?" prompt. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 const initialState: AppliedFormState = { status: "idle" };
 
-export function AppliedJobDialog({ trigger, job }: AppliedJobDialogProps) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+export function AppliedJobDialog({
+  trigger,
+  job,
+  open: controlledOpen,
+  onOpenChange,
+}: AppliedJobDialogProps) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = useCallback(
+    (next: boolean) => (onOpenChange ? onOpenChange(next) : setUncontrolledOpen(next)),
+    [onOpenChange],
+  );
+  const close = useCallback(() => setOpen(false), [setOpen]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{job ? "Mark as applied" : "Add applied job"}</DialogTitle>
@@ -70,15 +85,18 @@ function AppliedJobForm({ job, onDone }: { job?: InboxJobDetails; onDone: () => 
   const action = useMemo(() => (jobId ? markApplied.bind(null, jobId) : addAppliedJob), [jobId]);
   const [state, formAction, isPending] = useActionState(action, initialState);
   const [platform, setPlatform] = useState<string>(job?.platform ?? "other");
+  const router = useRouter();
 
   useEffect(() => {
     if (state.status === "success") {
-      toast.success(state.message);
+      toast.success(state.message, {
+        action: { label: "View", onClick: () => router.push("/jobs?view=applied") },
+      });
       void celebrate("small");
       onDone();
     }
     if (state.status === "error" && state.message) toast.error(state.message);
-  }, [state, onDone]);
+  }, [state, onDone, router]);
 
   const errors = state.fieldErrors;
   const values = state.values;
