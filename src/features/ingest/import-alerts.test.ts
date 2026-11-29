@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-import { importAlertEmails } from "./import-alerts";
+import { importAlertEmails, recordGmailCheck } from "./import-alerts";
 
 type Row = Record<string, unknown>;
 
@@ -24,6 +24,13 @@ function fakeDb(tables: Record<string, Row[]>, failInsertInto?: string) {
           data: (tables[table] ?? []).filter((row) => filters.every(([c, test]) => test(row[c]))),
           error: null,
         }),
+      update: (changes: Row) => ({
+        eq: async (column: string, value: unknown) => {
+          for (const row of tables[table] ?? [])
+            if (row[column] === value) Object.assign(row, changes);
+          return { error: null };
+        },
+      }),
       insert: async (rows: Row[] | Row) => {
         if (table === failInsertInto) return { error: new Error("boom") };
         (tables[table] ??= []).push(...(Array.isArray(rows) ? rows : [rows]));
@@ -97,5 +104,19 @@ describe("importAlertEmails", () => {
       importAlertEmails(fakeDb(tables, "jobs"), OWNER, [alert("m3", 4000000004)]),
     ).rejects.toThrow("boom");
     expect(tables.email_imports).toHaveLength(0);
+  });
+});
+
+describe("recordGmailCheck", () => {
+  it("stamps the owner's settings with the check-in time", async () => {
+    const tables: Record<string, Row[]> = {
+      settings: [
+        { user_id: OWNER, gmail_checked_at: null },
+        { user_id: "someone-else", gmail_checked_at: null },
+      ],
+    };
+    await recordGmailCheck(fakeDb(tables), OWNER);
+    expect(tables.settings?.[0]?.gmail_checked_at).toEqual(expect.any(String));
+    expect(tables.settings?.[1]?.gmail_checked_at).toBeNull();
   });
 });

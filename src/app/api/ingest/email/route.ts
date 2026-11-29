@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { importAlertEmails } from "@/features/ingest/import-alerts";
+import { importAlertEmails, recordGmailCheck } from "@/features/ingest/import-alerts";
 import { getIngestEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -55,11 +55,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const summary = await importAlertEmails(
-      createAdminClient(env.SUPABASE_SECRET_KEY),
-      env.OWNER_USER_ID,
-      parsed.data.messages,
-    );
+    const supabase = createAdminClient(env.SUPABASE_SECRET_KEY);
+    const summary = await importAlertEmails(supabase, env.OWNER_USER_ID, parsed.data.messages);
+    await recordGmailCheck(supabase, env.OWNER_USER_ID);
     return NextResponse.json(summary);
   } catch (error) {
     console.error("Gmail import failed", error);

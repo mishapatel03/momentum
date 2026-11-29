@@ -93,3 +93,12 @@ export async function importAlertEmails(
 
   return summary;
 }
+
+/** Records that the Gmail script checked in, even when it found nothing new. */
+export async function recordGmailCheck(supabase: AdminClient, ownerId: string): Promise<void> {
+  const { error } = await supabase
+    .from("settings")
+    .update({ gmail_checked_at: new Date().toISOString() })
+    .eq("user_id", ownerId);
+  if (error) throw error;
+}
