@@ -1,32 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Clock, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 
+import { deleteJob } from "../actions";
 import type { PendingApplyCheck } from "../apply-check";
-import { clearPendingCheck, readPendingCheck } from "../apply-check";
+import { clearPendingCheck, readPendingCheck, snoozeCheck } from "../apply-check";
 import { AppliedJobDialog } from "./applied-job-dialog";
 import { safeStorage } from "./open-job-link";
 
 /**
- * After opening a posting from the inbox, coming back to the app asks
- * "Did you apply?". Yes opens the usual (prefilled) mark-as-applied dialog.
+ * After opening a posting with "Apply", coming back to the app asks "Have you applied?":
+ * Remind me later (asks again in an hour) · Yes, applied (prefilled confirm) · Delete job.
  */
 export function ApplyCheckPrompt({ inboxIds }: { inboxIds: string[] }) {
   const [pending, setPending] = useState<PendingApplyCheck | null>(null);
   // What the dialog shows; kept after answering so the text doesn't change while it fades out.
   const [asked, setAsked] = useState<PendingApplyCheck | null>(null);
   const [confirming, setConfirming] = useState<PendingApplyCheck | null>(null);
+  const [isDeleting, startDelete] = useTransition();
 
   const check = useCallback(() => {
     if (document.visibilityState !== "visible") return;
@@ -52,28 +55,65 @@ export function ApplyCheckPrompt({ inboxIds }: { inboxIds: string[] }) {
     };
   }, [check]);
 
-  function answer(applied: boolean) {
-    clearPendingCheck(safeStorage());
-    if (applied) setConfirming(pending);
+  function remindLater() {
+    if (pending) snoozeCheck(safeStorage(), pending, Date.now());
     setPending(null);
+    toast("We'll ask again in an hour");
+  }
+
+  function applied() {
+    clearPendingCheck(safeStorage());
+    setConfirming(pending);
+    setPending(null);
+  }
+
+  function remove() {
+    const job = pending;
+    if (!job) return;
+    startDelete(async () => {
+      const result = await deleteJob(job.id);
+      if (result.ok) {
+        clearPendingCheck(safeStorage());
+        setPending(null);
+        toast.success("Job deleted");
+      } else {
+        toast.error(result.message);
+      }
+    });
   }
 
   const name = asked?.title ?? "this job";
 
   return (
     <>
-      <AlertDialog open={pending !== null} onOpenChange={(open) => !open && answer(false)}>
+      {/* Closing it any other way (Esc, tapping outside) counts as "Remind me later". */}
+      <AlertDialog open={pending !== null} onOpenChange={(open) => !open && remindLater()}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Did you apply?</AlertDialogTitle>
+            <AlertDialogTitle>Have you applied?</AlertDialogTitle>
             <AlertDialogDescription>
               You opened <strong className="text-foreground">{name}</strong>
-              {asked?.company ? ` at ${asked.company}` : ""}. Did you send an application?
+              {asked?.company ? ` at ${asked.company}` : ""}.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => answer(false)}>Not yet</AlertDialogCancel>
-            <AlertDialogAction onClick={() => answer(true)}>Yes, I applied 🎯</AlertDialogAction>
+          <AlertDialogFooter className="flex-col gap-2 sm:flex-col">
+            <Button type="button" onClick={applied} disabled={isDeleting} autoFocus>
+              Yes, applied 🎯
+            </Button>
+            <Button type="button" variant="outline" onClick={remindLater} disabled={isDeleting}>
+              <Clock aria-hidden />
+              Remind me later
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive"
+              onClick={remove}
+              disabled={isDeleting}
+            >
+              <Trash2 aria-hidden />
+              {isDeleting ? "Deleting…" : "Delete job"}
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

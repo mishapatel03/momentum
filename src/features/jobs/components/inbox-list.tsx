@@ -9,7 +9,7 @@ import type { InboxJob } from "../queries";
 import { AppliedJobDialog } from "./applied-job-dialog";
 import { ApplyCheckPrompt } from "./apply-check-prompt";
 import { DeleteJobButton } from "./delete-job-button";
-import { OpenJobLink } from "./open-job-link";
+import { ApplyLink } from "./open-job-link";
 
 export function InboxList({ jobs }: { jobs: InboxJob[] }) {
   if (jobs.length === 0) {
@@ -42,7 +42,7 @@ export function InboxList({ jobs }: { jobs: InboxJob[] }) {
                 </div>
               </div>
               <div className="flex items-center justify-end gap-1">
-                {job.url && <OpenJobLink url={job.url} label={label} job={job} />}
+                {job.url && <ApplyLink url={job.url} label={label} job={job} />}
                 <AppliedJobDialog
                   job={job}
                   trigger={
