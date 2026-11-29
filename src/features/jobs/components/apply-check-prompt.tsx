@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 
 import { deleteJob } from "../actions";
 import type { PendingApplyCheck } from "../apply-check";
+import type { InboxJob } from "../queries";
 import { clearPendingCheck, readPendingCheck, snoozeCheck } from "../apply-check";
 import { AppliedJobDialog } from "./applied-job-dialog";
 import { safeStorage } from "./open-job-link";
@@ -24,24 +25,30 @@ import { safeStorage } from "./open-job-link";
  * After opening a posting with "Apply", coming back to the app asks "Have you applied?":
  * Remind me later (asks again in an hour) · Yes, applied (prefilled confirm) · Delete job.
  */
-export function ApplyCheckPrompt({ inboxIds }: { inboxIds: string[] }) {
+type ApplyCheckPromptProps = {
+  inboxJobs: InboxJob[];
+  /** The job left the inbox (applied or deleted): hide it right away. */
+  onResolved: (jobId: string) => void;
+};
+
+export function ApplyCheckPrompt({ inboxJobs, onResolved }: ApplyCheckPromptProps) {
   const [pending, setPending] = useState<PendingApplyCheck | null>(null);
   // What the dialog shows; kept after answering so the text doesn't change while it fades out.
   const [asked, setAsked] = useState<PendingApplyCheck | null>(null);
-  const [confirming, setConfirming] = useState<PendingApplyCheck | null>(null);
+  const [confirming, setConfirming] = useState<InboxJob | null>(null);
   const [isDeleting, startDelete] = useTransition();
 
   const check = useCallback(() => {
     if (document.visibilityState !== "visible") return;
     const found = readPendingCheck(safeStorage(), Date.now());
     if (!found) return;
-    if (!inboxIds.includes(found.id)) {
+    if (!inboxJobs.some((job) => job.id === found.id)) {
       clearPendingCheck(safeStorage()); // already applied or deleted meanwhile
       return;
     }
     setPending(found);
     setAsked(found);
-  }, [inboxIds]);
+  }, [inboxJobs]);
 
   useEffect(() => {
     // Also check once on load: a phone may reload the app while the user was away.
@@ -63,7 +70,7 @@ export function ApplyCheckPrompt({ inboxIds }: { inboxIds: string[] }) {
 
   function applied() {
     clearPendingCheck(safeStorage());
-    setConfirming(pending);
+    setConfirming(inboxJobs.find((job) => job.id === pending?.id) ?? null);
     setPending(null);
   }
 
@@ -75,6 +82,7 @@ export function ApplyCheckPrompt({ inboxIds }: { inboxIds: string[] }) {
       if (result.ok) {
         clearPendingCheck(safeStorage());
         setPending(null);
+        onResolved(job.id);
         toast.success("Job deleted");
       } else {
         toast.error(result.message);
@@ -124,6 +132,7 @@ export function ApplyCheckPrompt({ inboxIds }: { inboxIds: string[] }) {
           job={confirming}
           open
           onOpenChange={(open) => !open && setConfirming(null)}
+          onApplied={onResolved}
         />
       )}
     </>

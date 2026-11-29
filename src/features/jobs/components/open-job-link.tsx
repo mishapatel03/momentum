@@ -17,7 +17,10 @@ export function ApplyLink({ url, label, job }: ApplyLinkProps) {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        onClick={() => rememberOpenedJob(safeStorage(), job, Date.now())}
+        onClick={() => {
+          const { id, title, company, platform } = job;
+          rememberOpenedJob(safeStorage(), { id, title, company, platform }, Date.now());
+        }}
         aria-label={`Apply to ${label} (opens the job posting)`}
       >
         Apply
