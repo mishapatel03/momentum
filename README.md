@@ -42,12 +42,15 @@ npx supabase login
 npm run db:link        # pick the momentum project
 ```
 
-After adding a migration:
+After adding a migration, regenerate the types and commit them:
 
 ```bash
-npm run db:push
-npm run db:types       # commit the regenerated types
+npm run db:types
 ```
+
+Migrations are applied by CI (`.github/workflows/migrations.yml`): a PR that adds one shows a
+**dry run**, and merging to `main` **applies** it. It needs two repo secrets:
+`SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF`. `npm run db:push` still works for manual runs.
 
 ## Deployment (Vercel)
 
