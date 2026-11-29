@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ServiceWorker } from "@/components/service-worker";
 import { Toaster } from "@/components/ui/sonner";
 
 import "./globals.css";
@@ -18,6 +19,7 @@ export const metadata: Metadata = {
   title: "Momentum",
   description: "Daily missions, streaks and progress tracking.",
   robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "Momentum", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -36,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         {children}
         <Toaster richColors position="top-center" />
+        <ServiceWorker />
       </body>
     </html>
   );
