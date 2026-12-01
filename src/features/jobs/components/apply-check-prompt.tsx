@@ -23,7 +23,7 @@ import { safeStorage } from "./open-job-link";
 
 /**
  * After opening a posting with "Apply", coming back to the app asks "Have you applied?":
- * Remind me later (asks again in an hour) · Yes, applied (prefilled confirm) · Delete job.
+ * Remind me later (asks again in an hour) · Yes, applied (prefilled confirm) · Not interested (delete).
  */
 type ApplyCheckPromptProps = {
   inboxJobs: InboxJob[];
@@ -83,7 +83,7 @@ export function ApplyCheckPrompt({ inboxJobs, onResolved }: ApplyCheckPromptProp
         clearPendingCheck(safeStorage());
         setPending(null);
         onResolved(job.id);
-        toast.success("Job deleted");
+        toast.success("Deleted. It won't be imported again.");
       } else {
         toast.error(result.message);
       }
@@ -120,7 +120,7 @@ export function ApplyCheckPrompt({ inboxJobs, onResolved }: ApplyCheckPromptProp
               disabled={isDeleting}
             >
               <Trash2 aria-hidden />
-              {isDeleting ? "Deleting…" : "Delete job"}
+              {isDeleting ? "Deleting…" : "Not interested · delete"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

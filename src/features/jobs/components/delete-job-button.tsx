@@ -8,13 +8,26 @@ import { Button } from "@/components/ui/button";
 
 import { deleteJob } from "../actions";
 
-export function DeleteJobButton({ jobId, label }: { jobId: string; label: string }) {
+type DeleteJobButtonProps = {
+  jobId: string;
+  label: string;
+  /** Called once deleted, e.g. to hide the row right away. */
+  onDeleted?: (jobId: string) => void;
+};
+
+/** "Not interested": deletes the job for good; Gmail alerts won't bring it back. */
+export function DeleteJobButton({ jobId, label, onDeleted }: DeleteJobButtonProps) {
   const [isPending, startTransition] = useTransition();
 
   function handleClick() {
     startTransition(async () => {
       const result = await deleteJob(jobId);
-      if (!result.ok) toast.error(result.message);
+      if (result.ok) {
+        onDeleted?.(jobId);
+        toast.success("Deleted. It won't be imported again.");
+      } else {
+        toast.error(result.message);
+      }
     });
   }
 
@@ -25,7 +38,8 @@ export function DeleteJobButton({ jobId, label }: { jobId: string; label: string
       size="icon"
       onClick={handleClick}
       disabled={isPending}
-      aria-label={`Delete ${label}`}
+      title="Not interested (delete)"
+      aria-label={`Not interested: delete ${label}`}
     >
       <Trash2 aria-hidden />
     </Button>

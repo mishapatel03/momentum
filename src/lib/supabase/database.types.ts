@@ -92,6 +92,24 @@ export type Database = {
         };
         Relationships: [];
       };
+      dismissed_jobs: {
+        Row: {
+          dismissed_at: string;
+          url_key: string;
+          user_id: string;
+        };
+        Insert: {
+          dismissed_at?: string;
+          url_key: string;
+          user_id?: string;
+        };
+        Update: {
+          dismissed_at?: string;
+          url_key?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       email_imports: {
         Row: {
           id: string;
@@ -285,6 +303,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      dismiss_job: { Args: { p_job_id: string }; Returns: boolean };
       import_inbox_jobs: { Args: { p_jobs: Json; p_user_id: string }; Returns: number };
       job_url_key: { Args: { url: string }; Returns: string };
     };
