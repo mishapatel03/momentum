@@ -14,8 +14,10 @@ export type ImportSummary = {
 };
 
 /**
- * Imports job alerts into the owner's inbox. Emails already imported are skipped,
- * and links already saved (in any status) are never added twice.
+ * Imports job alerts into the owner's inbox. Emails already imported are skipped.
+ * Jobs are added by the database function `import_inbox_jobs`, which skips any job whose
+ * key (the job's own ID, see job_url_key) is already saved, in any status, so the same
+ * posting arriving as a different link is never added twice.
  */
 export async function importAlertEmails(
   supabase: AdminClient,
@@ -51,31 +53,16 @@ export async function importAlertEmails(
     let added = 0;
 
     if (jobs.length > 0) {
-      const { data: existing, error: existingError } = await supabase
-        .from("jobs")
-        .select("url")
-        .eq("user_id", ownerId)
-        .in(
-          "url",
-          jobs.map((job) => job.url),
-        );
-      if (existingError) throw existingError;
-      const existingUrls = new Set(existing.map((row) => row.url));
-
-      const fresh = jobs.filter((job) => !existingUrls.has(job.url));
-      if (fresh.length > 0) {
-        const { error } = await supabase.from("jobs").insert(
-          fresh.map((job) => ({
-            user_id: ownerId,
-            url: job.url,
-            title: job.title,
-            platform: detectPlatform(job.url),
-            status: "inbox" as const,
-          })),
-        );
-        if (error) throw error;
-        added = fresh.length;
-      }
+      const { data, error } = await supabase.rpc("import_inbox_jobs", {
+        p_user_id: ownerId,
+        p_jobs: jobs.map((job) => ({
+          url: job.url,
+          title: job.title,
+          platform: detectPlatform(job.url),
+        })),
+      });
+      if (error) throw error;
+      added = data ?? 0;
     }
 
     // Recorded last: if anything above failed, the email is retried on the next run.
