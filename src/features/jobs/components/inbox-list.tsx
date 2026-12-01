@@ -76,7 +76,7 @@ export function InboxList({ jobs }: { jobs: InboxJob[] }) {
                     </Button>
                   }
                 />
-                <DeleteJobButton jobId={job.id} label={label} />
+                <DeleteJobButton jobId={job.id} label={label} onDeleted={resolve} />
               </div>
             </li>
           );

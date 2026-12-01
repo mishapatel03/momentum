@@ -64,18 +64,24 @@ export async function addToInbox(
 
 export type DeleteJobResult = { ok: true } | { ok: false; message: string };
 
+/**
+ * "Not interested": permanently deletes the job and its history. Only its job key
+ * (e.g. "linkedin:4012345678") is kept, so Gmail alerts never import it again.
+ * RLS still decides which job may be deleted (the function runs as the user).
+ */
 export async function deleteJob(jobId: string): Promise<DeleteJobResult> {
-  const user = await requireUser();
+  await requireUser();
   const id = jobIdSchema.safeParse(jobId);
   if (!id.success) return { ok: false, message: "Invalid job" };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("jobs").delete().eq("id", id.data).eq("user_id", user.id);
+  const { data: deleted, error } = await supabase.rpc("dismiss_job", { p_job_id: id.data });
 
   if (error) {
     console.error("deleteJob failed", error);
     return { ok: false, message: "Couldn't delete the job. Please try again." };
   }
+  if (!deleted) return { ok: false, message: "That job no longer exists." };
 
   refresh();
   return { ok: true };

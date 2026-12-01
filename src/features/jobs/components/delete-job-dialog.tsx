@@ -28,7 +28,7 @@ export function DeleteJobDialog({ jobId, label }: { jobId: string; label: string
     startTransition(async () => {
       const result = await deleteJob(jobId);
       if (result.ok) {
-        toast.success("Job deleted");
+        toast.success("Deleted. It won't be imported again.");
         router.replace("/jobs");
       } else {
         toast.error(result.message);
@@ -48,8 +48,8 @@ export function DeleteJobDialog({ jobId, label }: { jobId: string; label: string
         <AlertDialogHeader>
           <AlertDialogTitle>Delete “{label}”?</AlertDialogTitle>
           <AlertDialogDescription>
-            This removes the job and its whole history, including it from your stats. It can’t be
-            undone.
+            This permanently deletes the job and its whole history, including it from your stats.
+            Gmail alerts won’t import it again. It can’t be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
