@@ -39,7 +39,20 @@ function fakeDb(tables: Record<string, Row[]>, failInsertInto?: string) {
     };
     return query;
   };
-  return { from } as unknown as ReturnType<typeof createAdminClient>;
+  /** Stand-in for import_inbox_jobs: skips jobs whose key is already saved (keyed here by URL). */
+  const rpc = async (name: string, args: { p_user_id: string; p_jobs: Row[] }) => {
+    if (name !== "import_inbox_jobs") throw new Error(`unexpected rpc ${name}`);
+    if (failInsertInto === "jobs") return { data: null, error: new Error("boom") };
+    const jobs = (tables.jobs ??= []);
+    let added = 0;
+    for (const job of args.p_jobs) {
+      if (jobs.some((row) => row.user_id === args.p_user_id && row.url === job.url)) continue;
+      jobs.push({ ...job, user_id: args.p_user_id, status: "inbox" });
+      added++;
+    }
+    return { data: added, error: null };
+  };
+  return { from, rpc } as unknown as ReturnType<typeof createAdminClient>;
 }
 
 const OWNER = "owner-id";

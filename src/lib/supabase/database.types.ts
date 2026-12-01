@@ -169,6 +169,7 @@ export type Database = {
           title: string | null;
           updated_at: string;
           url: string | null;
+          url_key: string | null;
           user_id: string;
         };
         Insert: {
@@ -182,6 +183,7 @@ export type Database = {
           title?: string | null;
           updated_at?: string;
           url?: string | null;
+          url_key?: never;
           user_id?: string;
         };
         Update: {
@@ -195,6 +197,7 @@ export type Database = {
           title?: string | null;
           updated_at?: string;
           url?: string | null;
+          url_key?: never;
           user_id?: string;
         };
         Relationships: [];
@@ -282,7 +285,8 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      import_inbox_jobs: { Args: { p_jobs: Json; p_user_id: string }; Returns: number };
+      job_url_key: { Args: { url: string }; Returns: string };
     };
     Enums: {
       job_event_type: "status_change" | "follow_up_sent";
