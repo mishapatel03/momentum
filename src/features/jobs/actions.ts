@@ -27,6 +27,30 @@ import {
 
 const UNIQUE_VIOLATION = "23505";
 
+type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * The job already saved under this link, matched by the job's own ID (job_url_key), so a
+ * different link to the same posting still matches. Titles are never compared.
+ */
+async function findSavedJobByLink(
+  supabase: SupabaseServerClient,
+  userId: string,
+  url: string,
+): Promise<{ status: string } | null> {
+  const { data: key, error: keyError } = await supabase.rpc("job_url_key", { url });
+  if (keyError) throw keyError;
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("status")
+    .eq("user_id", userId)
+    .eq("url_key", key)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function addToInbox(
   _prev: AddToInboxState,
   formData: FormData,
@@ -42,6 +66,18 @@ export async function addToInbox(
 
   const { url, title, company } = parsed.data;
   const supabase = await createClient();
+
+  if (url) {
+    const saved = await findSavedJobByLink(supabase, user.id, url);
+    if (saved) {
+      const message =
+        saved.status === "inbox"
+          ? "This job is already in your inbox"
+          : "You already applied to this job (it's in Applied)";
+      return { status: "error", fieldErrors: { url: message }, values };
+    }
+  }
+
   const { error } = await supabase.from("jobs").insert({
     user_id: user.id,
     url,
@@ -142,6 +178,18 @@ export async function addAppliedJob(
   }
 
   const supabase = await createClient();
+
+  if (parsed.data.url) {
+    const saved = await findSavedJobByLink(supabase, user.id, parsed.data.url);
+    if (saved) {
+      const message =
+        saved.status === "inbox"
+          ? "This job is in your inbox. Use Mark applied there."
+          : "You already applied to this job (it's in Applied)";
+      return { status: "error", fieldErrors: { url: message }, values };
+    }
+  }
+
   const { error } = await supabase.from("jobs").insert({
     ...parsed.data,
     user_id: user.id,

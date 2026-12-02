@@ -62,6 +62,18 @@ Migrations are applied by CI (`.github/workflows/migrations.yml`): a PR that add
 Security: `next.config.ts` sets clickjacking, MIME-sniffing, referrer and permissions
 headers, plus `noindex` (with `robots.txt`): it's a personal app.
 
+## Job identity
+
+A job is identified by its **link**, reduced to the posting's own ID by `public.job_url_key()`
+(LinkedIn, Indeed, Naukri, Wellfound, Glassdoor, Greenhouse, Lever, Ashby, Workable,
+SmartRecruiters, Recruitee, BambooHR, Workday, foundit, Instahyre, iimjobs/hirist, Internshala,
+Dice, Google, Amazon, Microsoft, Apple, Meta; any other site: host + path + ID-like parameters).
+Titles are never compared. Cases live in `supabase/tests/job_url_key.sql`:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/job_url_key.sql
+```
+
 ## Gmail job alerts
 
 Job-alert emails (LinkedIn, Indeed, Naukri, Wellfound) become inbox jobs automatically:

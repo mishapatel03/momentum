@@ -4,7 +4,6 @@ import type { JobStatus } from "@/domain/jobs";
 import type { PipelineStatus } from "@/domain/pipeline";
 import { isPipelineStatus } from "@/domain/pipeline";
 import type { JobEvent, TimelineEntry } from "@/domain/timeline";
-import { findSimilarApplied } from "@/domain/similar-jobs";
 import { buildTimeline } from "@/domain/timeline";
 import { requireUser } from "@/features/auth/session";
 import { getUserTimezone } from "@/features/settings/queries";
@@ -16,8 +15,11 @@ export type InboxJob = Pick<
   JobRow,
   "id" | "title" | "company" | "url" | "platform" | "created_at"
 > & {
-  /** A job already applied to with the same title (see findSimilarApplied), e.g. "Nov 28". */
-  similarAppliedOn: string | null;
+  /**
+   * Set (e.g. "Nov 28") when this exact job, identified by its link's job ID, was already
+   * applied to. Titles are never compared: the same title at two companies is two jobs.
+   */
+  alreadyAppliedOn: string | null;
 };
 
 export async function getInboxJobs(): Promise<InboxJob[]> {
@@ -27,33 +29,30 @@ export async function getInboxJobs(): Promise<InboxJob[]> {
   const [inbox, applied, timeZone] = await Promise.all([
     supabase
       .from("jobs")
-      .select("id, title, company, url, platform, created_at")
+      .select("id, title, company, url, url_key, platform, created_at")
       .eq("user_id", user.id)
       .eq("status", "inbox")
       .order("created_at", { ascending: false }),
     supabase
       .from("jobs")
-      .select("title, company, applied_at")
+      .select("url_key, applied_at")
       .eq("user_id", user.id)
-      .neq("status", "inbox"),
+      .neq("status", "inbox")
+      .not("url_key", "is", null),
     getUserTimezone(),
   ]);
   if (inbox.error) throw inbox.error;
   if (applied.error) throw applied.error;
 
-  const appliedRefs = applied.data.flatMap((job) =>
-    job.title && job.applied_at
-      ? [{ title: job.title, company: job.company, appliedAt: job.applied_at }]
-      : [],
-  );
+  const appliedAtByKey = new Map<string, string>();
+  for (const job of applied.data) {
+    if (job.url_key && job.applied_at) appliedAtByKey.set(job.url_key, job.applied_at);
+  }
   const formatDay = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" });
 
-  return inbox.data.map((job) => {
-    const similar = findSimilarApplied(job, appliedRefs);
-    return {
-      ...job,
-      similarAppliedOn: similar ? formatDay.format(new Date(similar.appliedAt)) : null,
-    };
+  return inbox.data.map(({ url_key, ...job }) => {
+    const appliedAt = url_key ? appliedAtByKey.get(url_key) : undefined;
+    return { ...job, alreadyAppliedOn: appliedAt ? formatDay.format(new Date(appliedAt)) : null };
   });
 }
 
