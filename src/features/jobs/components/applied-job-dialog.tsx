@@ -33,8 +33,8 @@ type InboxJobDetails = {
   title: string | null;
   company: string | null;
   platform: JobPlatform;
-  /** Set when a job with the same title was already applied to, e.g. "Nov 28". */
-  similarAppliedOn?: string | null;
+  /** Set when this exact job (same job link) was already applied to, e.g. "Nov 28". */
+  alreadyAppliedOn?: string | null;
 };
 
 type AppliedJobDialogProps = {
@@ -79,13 +79,12 @@ export function AppliedJobDialog({
           </DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so each opening starts with a fresh form state. */}
-        {job?.similarAppliedOn && (
+        {job?.alreadyAppliedOn && (
           <p
             role="note"
             className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300"
           >
-            You already applied to a job titled <strong>{job.title}</strong> on{" "}
-            {job.similarAppliedOn}. Make sure this is a different posting before saving it again.
+            You already applied to this exact job (same job link) on {job.alreadyAppliedOn}.
           </p>
         )}
         {open && <AppliedJobForm job={job} onDone={close} onApplied={onApplied} />}

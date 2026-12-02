@@ -51,10 +51,10 @@ export function InboxList({ jobs }: { jobs: InboxJob[] }) {
                 <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <Badge variant="secondary">{PLATFORM_LABELS[job.platform]}</Badge>
                   {job.company && job.title && <span className="truncate">{job.company}</span>}
-                  {job.similarAppliedOn && (
+                  {job.alreadyAppliedOn && (
                     <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
                       <CopyCheck className="size-3.5" aria-hidden />
-                      Same title as a job you applied to on {job.similarAppliedOn}
+                      You already applied to this job on {job.alreadyAppliedOn}
                     </span>
                   )}
                 </div>
