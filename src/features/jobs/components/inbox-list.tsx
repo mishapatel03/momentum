@@ -6,7 +6,9 @@ import { useCallback, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
+import { shortJobLink } from "../job-link";
 import { PLATFORM_LABELS } from "../labels";
 import type { InboxJob } from "../queries";
 import { AppliedJobDialog } from "./applied-job-dialog";
@@ -42,12 +44,18 @@ export function InboxList({ jobs }: { jobs: InboxJob[] }) {
           return (
             <li key={job.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
+                {/* The link is the job's identity, so it leads; the title follows. */}
                 <Link
                   href={`/jobs/${job.id}`}
-                  className="truncate font-medium underline-offset-4 hover:underline"
+                  className={cn(
+                    "truncate font-medium underline-offset-4 hover:underline",
+                    job.url && "font-mono text-sm",
+                  )}
+                  title={job.url ?? undefined}
                 >
-                  {label}
+                  {job.url ? shortJobLink(job.url) : label}
                 </Link>
+                {job.url && job.title && <p className="truncate text-sm">{job.title}</p>}
                 <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <Badge variant="secondary">{PLATFORM_LABELS[job.platform]}</Badge>
                   {job.company && job.title && <span className="truncate">{job.company}</span>}
